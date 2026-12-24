@@ -61,6 +61,30 @@ class App:
         return hmac.compare_digest(good, sig) and int(exp) > time.time()
 
 
+class _Counted:
+    """The request body, counted, so an early answer can still read off what's left (Windows resets otherwise)."""
+
+    def __init__(self, f, n):
+        self.f, self.left = f, n
+
+    def read(self, n=-1):
+        n = self.left if n is None or n < 0 else min(n, self.left)
+        b = self.f.read(n) if n > 0 else b""
+        self.left -= len(b)
+        return b
+
+    def __getattr__(self, name):   # close() and the rest, from the real stream
+        return getattr(self.f, name)
+
+    def drain(self, cap=64 * 1024 * 1024):
+        if self.left > cap:
+            return False
+        while self.left > 0:
+            if not self.read(1 << 20):
+                break
+        return True
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "bookshelf"
     sys_version = ""
@@ -86,6 +110,8 @@ class Handler(BaseHTTPRequestHandler):
         return tok
 
     def send(self, status, body, ctype="text/html; charset=utf-8", headers=None, csp=CSP):
+        if isinstance(self.rfile, _Counted) and self.rfile.left and not self.rfile.drain():
+            self.close_connection = True
         if isinstance(body, str):
             body = body.encode("utf-8")
         self.send_response(status)
@@ -211,6 +237,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def _dispatch(self, method):
         from . import bookshelf as routes
+        if method == "POST":
+            try:
+                self.rfile = _Counted(self.rfile, int(self.headers.get("Content-Length") or 0))
+            except ValueError:
+                return self.send(400, "Bad Content-Length", "text/plain; charset=utf-8")
         try:
             if not tailscale.allowed_host(self.headers.get("Host"), self.app.settings["lan_bind"], self.app.settings["allowed_hosts"]):
                 return self.send(421, "Unknown host name", "text/plain; charset=utf-8")

@@ -19,6 +19,8 @@ MAC_DEFAULT = "/Applications/Tailscale.app/Contents/MacOS/Tailscale"
 
 
 def exe():
+    if os.environ.get("BOOKSHELF_NO_TAILSCALE"):   # tests, and anyone who wants it never asked
+        return ""
     p = shutil.which("tailscale")
     if p:
         return p

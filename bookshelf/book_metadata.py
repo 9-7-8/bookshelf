@@ -92,7 +92,8 @@ def epub_meta(path):
             digits = re.sub(r"[^0-9Xx]", "", v.replace("urn:isbn:", ""))
             if (scheme == "isbn" or "isbn" in v.lower() or len(digits) in (10, 13)) and len(digits) in (10, 13) and not out.get("isbn"):
                 out["isbn"] = digits
-            wid = ao3.work_id_of(v)
+            m = ao3.WORK_RE.search(v)
+            wid = m.group(1) if m else ""
             if wid:
                 out["work_id"], out["work_url"] = wid, "%s/works/%s" % (ao3.SITE, wid)
         cover_id = ""

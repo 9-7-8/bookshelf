@@ -103,7 +103,7 @@ def _text(el, sep=" "):
     go(el)
     s = "".join(out)
     if sep == "\n":
-        return "\n".join(" ".join(l.split()) for l in s.split("\n")).strip()
+        return "\n".join(x for x in (" ".join(l.split()) for l in s.split("\n")) if x)
     return " ".join(s.split())
 
 
