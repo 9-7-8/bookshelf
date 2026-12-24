@@ -1,0 +1,5 @@
+# bookshelf-template needs nothing beyond the Python standard library (Python 3.8 or newer).
+# Optional, outside Python:
+#   Calibre (calibredb)  if you turn on "Use Calibre" in Settings
+#   Tailscale            to reach the library from your other devices (recommended)
+#   ffmpeg               only for fetch_samples.py's sample audiobook

@@ -1,0 +1,39 @@
+# bookshelf-template: the library plus a Tailscale sidecar, for any machine with Docker (a VM, a NAS, a Pi).
+# The app listens on 127.0.0.1 inside the shared network namespace; Tailscale serve proxies the tailnet to it.
+# Nothing is published on the host's own ports. Funnel is never used.
+#
+#   1. Make an auth key in the Tailscale admin console (Settings > Keys): reusable off, ephemeral off for a
+#      server that should keep its name, tagged (e.g. tag:bookshelf) if you use ACL tags. Put it in .env next to
+#      this file as TS_AUTHKEY=tskey-auth-...   (never commit .env, never put the key in the image)
+#   2. docker compose -f deploy/docker-compose.tailscale.yml up -d
+#   3. Open https://my-bookshelf.example-tailnet.ts.net/ from a device on your tailnet.
+services:
+  tailscale:
+    image: tailscale/tailscale:stable
+    hostname: my-bookshelf
+    environment:
+      - TS_AUTHKEY=${TS_AUTHKEY:?set TS_AUTHKEY in .env}
+      - TS_STATE_DIR=/var/lib/tailscale
+      - TS_USERSPACE=true
+      - TS_SERVE_CONFIG=/config/serve.json
+    volumes:
+      - ts-state:/var/lib/tailscale
+      - ./tailscale-serve.json:/config/serve.json:ro
+    restart: unless-stopped
+
+  bookshelf:
+    build: ..
+    network_mode: service:tailscale   # shares the sidecar's network: 127.0.0.1 is the same place for both
+    environment:
+      - BOOKSHELF_DATA=/data
+      - BOOKSHELF_ACCESS_MODE=owner
+      # - BOOKSHELF_OWNER_LOGIN=you@example.com   # else the first tailnet login to visit becomes the owner
+    volumes:
+      - library:/data
+    depends_on:
+      - tailscale
+    restart: unless-stopped
+
+volumes:
+  ts-state:
+  library:

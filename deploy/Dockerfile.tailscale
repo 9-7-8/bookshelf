@@ -1,0 +1,21 @@
+# bookshelf-template: one container with Tailscale inside, for hosts without sidecars (Fly.io, Cloud Run).
+# Tailscale runs in userspace mode (no root, no /dev/net/tun) and `tailscale serve` proxies the tailnet to the app
+# on 127.0.0.1. The auth key comes from the TS_AUTHKEY secret at run time: never put it in this file or the image.
+# Build from the repository root:  docker build -f deploy/Dockerfile.tailscale -t my-bookshelf .
+FROM tailscale/tailscale:stable AS ts
+
+FROM python:3.12-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 BOOKSHELF_DATA=/data PORT=8150 TS_STATE_DIR=/data/tailscale
+COPY --from=ts /usr/local/bin/tailscaled /usr/local/bin/tailscale /usr/local/bin/
+RUN useradd --create-home --uid 10001 bookshelf && mkdir -p /data && chown bookshelf:bookshelf /data
+WORKDIR /app
+COPY --chown=bookshelf:bookshelf app.py fetch_samples.py LICENSE README.md ./
+COPY --chown=bookshelf:bookshelf bookshelf ./bookshelf
+COPY --chown=bookshelf:bookshelf static ./static
+COPY --chown=bookshelf:bookshelf deploy/start-with-tailscale.sh /app/start.sh
+RUN chmod 0755 /app/start.sh
+USER bookshelf
+VOLUME ["/data"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD python -c "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/healthz' % os.environ.get('PORT','8150'), timeout=4)" || exit 1
+CMD ["/app/start.sh"]

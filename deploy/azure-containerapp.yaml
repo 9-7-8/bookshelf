@@ -1,0 +1,49 @@
+# bookshelf-template on Azure Container Apps with a Tailscale sidecar and no public ingress.
+# Fill in the <...> values, then:
+#   az containerapp create --resource-group <group> --name my-bookshelf --yaml deploy/azure-containerapp.yaml
+# The auth key is a Container Apps secret (set it with --secrets or in the portal), never written here.
+# The two containers share a network namespace, so the sidecar's serve reaches the app at 127.0.0.1:8150.
+properties:
+  managedEnvironmentId: /subscriptions/<subscription-id>/resourceGroups/<group>/providers/Microsoft.App/managedEnvironments/<environment>
+  configuration:
+    activeRevisionsMode: Single
+    ingress: null                      # no public address at all; the tailnet is the only way in
+    secrets:
+      - name: ts-authkey
+        value: "<set it with az containerapp secret set, never here>"
+    registries: []
+  template:
+    containers:
+      - name: bookshelf
+        image: <your-registry>/my-bookshelf:latest
+        env:
+          - name: BOOKSHELF_DATA
+            value: /data
+          - name: BOOKSHELF_ACCESS_MODE
+            value: owner
+        resources: { cpu: 0.25, memory: 0.5Gi }
+        volumeMounts:
+          - volumeName: library
+            mountPath: /data
+      - name: tailscale
+        image: tailscale/tailscale:stable
+        env:
+          - name: TS_AUTHKEY
+            secretRef: ts-authkey
+          - name: TS_USERSPACE
+            value: "true"
+          - name: TS_HOSTNAME
+            value: my-bookshelf
+          - name: TS_STATE_DIR
+            value: /data/tailscale
+          - name: TS_SERVE_CONFIG
+            value: /data/tailscale-serve.json
+        resources: { cpu: 0.25, memory: 0.5Gi }
+        volumeMounts:
+          - volumeName: library
+            mountPath: /data
+    scale: { minReplicas: 1, maxReplicas: 1 }   # one copy only: SQLite and the library live on one volume
+    volumes:
+      - name: library
+        storageType: AzureFile
+        storageName: <the Azure Files share you added to the environment>

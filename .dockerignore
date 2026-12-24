@@ -1,0 +1,11 @@
+.git
+data
+samples
+tests
+docs
+deploy
+**/__pycache__
+*.pyc
+*.sqlite
+settings.json
+.env

@@ -1,0 +1,24 @@
+# bookshelf-template on Fly.io, reachable only over your tailnet: there is no [http_service] or [[services]]
+# section, so Fly gives it no public address. Deploy from the repository root:
+#   fly launch --no-deploy --copy-config --config deploy/fly.toml
+#   fly volumes create bookshelf_data --size 3
+#   fly secrets set TS_AUTHKEY=tskey-auth-...
+#   fly deploy --config deploy/fly.toml
+app = "my-bookshelf"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile.tailscale"
+
+[env]
+  BOOKSHELF_DATA = "/data"
+  BOOKSHELF_ACCESS_MODE = "owner"
+  TS_HOSTNAME = "my-bookshelf"
+
+[mounts]
+  source = "bookshelf_data"
+  destination = "/data"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

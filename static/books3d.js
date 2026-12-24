@@ -28,7 +28,7 @@
   function fold(s) { return String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
   function hash(s) { var h = 2166136261; s = String(s); for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
-  function colour(b) { return CLOTH[Math.floor(hash(b.k) * CLOTH.length)]; }
+  function colour(b) { return CLOTH[Math.floor(hash(b.t + '|' + b.k + '|' + (b.a || []).join()) * 7919) % CLOTH.length]; }
   function surname(b) { var a = (b.a || [])[0] || ''; var w = a.replace(/\(.*\)/, '').trim().split(/\s+/); return w[w.length - 1] || ''; }
   function authors(b) { return (b.a || []).join(', '); }
   function save() { try { localStorage.setItem(LS, JSON.stringify({ view: view, sort: sortBy, hseq: hideSeq, hfin: hideFin, fic: fic })); } catch (e) {} }
