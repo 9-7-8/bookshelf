@@ -126,10 +126,10 @@ def identity(peer, headers):
     return ("anon", None, "")
 
 
-def allowed_host(host, lan_bind=False):
+def allowed_host(host, lan_bind=False, extra=()):
     """Refuse other Host names (a DNS-rebinding page would send its own)."""
     h = host_name(host)
-    return lan_bind or h in LOCAL_HOSTS or h.endswith(".ts.net")
+    return lan_bind or h in LOCAL_HOSTS or h.endswith(".ts.net") or h in {x.lower() for x in extra}
 
 
 def role(settings, ident, password_ok=False):

@@ -1,0 +1,56 @@
+/* theme.css, bookshelf-template. SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE.
+   The dark theme's colour tokens follow SmallPages' theme.css <https://github.com/9-7-8/SmallPages> (GPL-3.0-or-later):
+   true black with one glowing accent. System fonts only, so nothing is downloaded. */
+:root, .theme-dark {
+  --h: 288; --bg: #000; --raised: hsl(var(--h) 20% 6%); --sunken: hsl(var(--h) 20% 3%);
+  --ink: hsl(var(--h) 18% 94%); --dim: hsl(var(--h) 10% 62%); --faint: hsl(var(--h) 8% 42%);
+  --line: hsl(var(--h) 18% 22%); --accent: hsl(var(--h) 90% 82%); --accent-ink: #000;
+  --green: #85f33a; --red: #ff6b7d; --wood: #3a2418; --wood2: #24160e; --wood3: #5a3a26; --case: #050302;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+.theme-light {
+  --bg: #f6f2ea; --raised: #fffdf8; --sunken: #efe9dd; --ink: #1d1a17; --dim: #5d564d; --faint: #8a8276;
+  --line: #d8cfbf; --accent: #7a2f8f; --accent-ink: #fff; --red: #b3263a; --green: #2f7a1f;
+  --wood: #b98a5e; --wood2: #8f6440; --wood3: #d4a97c; --case: #e9dfcd;
+  color-scheme: light;
+}
+.bk-audio { --h: 190; }
+.theme-dark.bk-audio { --accent: #5ae9fe; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.5 var(--sans); }
+a { color: var(--accent); }
+button, select, input, textarea { font: inherit; color: var(--ink); }
+button { background: none; border: 1px solid var(--line); padding: 6px 12px; cursor: pointer; color: var(--dim); }
+button:hover:not(:disabled), button:focus-visible { color: var(--accent); border-color: var(--accent); }
+button:disabled { opacity: .5; cursor: default; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button[aria-pressed=true] { color: var(--accent); border-color: var(--accent); }
+input, select, textarea { background: var(--sunken); border: 1px solid var(--line); padding: 6px 8px; border-radius: 0; }
+input:focus, select:focus, textarea:focus { outline: 1px solid var(--accent); }
+:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
+header.top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 8px 16px; border-bottom: 1px solid var(--line); }
+header.top .brand { font-weight: 600; text-decoration: none; color: var(--ink); }
+header.top nav { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+header.top nav a { text-decoration: none; color: var(--dim); }
+header.top nav a[aria-current=page], header.top nav a:hover { color: var(--accent); }
+header.top .qs { margin-left: auto; }
+.card { background: var(--raised); border: 1px solid var(--line); padding: 1.4rem; margin: 18px auto; max-width: 920px; }
+.card h1 { margin: 0 0 .6rem; font-weight: 400; color: var(--accent); }
+.lede, .hint { color: var(--dim); }
+small.hint { display: block; margin: -2px 0 8px 24px; font-size: .8rem; }
+.msg { border-left: 3px solid var(--accent); padding: 6px 10px; background: var(--sunken); }
+fieldset { border: 1px solid var(--line); margin: 0 0 14px; padding: 10px 14px; }
+legend { color: var(--dim); padding: 0 6px; }
+.settings label { display: block; margin: 6px 0; }
+.settings label input:not([type=checkbox]), .settings label textarea, .settings label select { display: block; width: 100%; margin-top: 2px; }
+.settings label.chk { display: inline-flex; gap: 6px; align-items: center; margin-right: 14px; }
+.settings .types label.chk { margin-right: 10px; }
+form.inline { margin-top: 12px; }
+.dropzone { border: 2px dashed var(--line); padding: 40px 16px; text-align: center; color: var(--dim); }
+.dropzone.over { border-color: var(--accent); color: var(--accent); }
+.dropzone div { margin-top: 12px; display: flex; gap: 8px; justify-content: center; }
+.upl .log li.ok { color: var(--green); }
+.upl .log li.skip { color: var(--dim); }
+.upl .log li.bad { color: var(--red); }

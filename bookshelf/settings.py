@@ -36,6 +36,7 @@ DEFAULTS = {
     "allowlist": [],                # logins that may read in allowlist mode
     "others_can_edit": False,       # off: uploads, edits and settings are owner-only
     "lan_bind": False,              # advanced, hidden: listen on all interfaces instead of 127.0.0.1
+    "allowed_hosts": [],            # extra Host names to answer to (a hosted copy's own domain)
     "port": 8150,
     "password_hash": "",            # pbkdf2 hash; empty = no password
     "secret": "",                   # signs session cookies; made on first run
@@ -48,12 +49,18 @@ class Settings:
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.path = self.data_dir / "settings.json"
         self._lock = threading.Lock()
+        self.env = {}
         self.values = dict(DEFAULTS)
         if self.path.exists():
             try:
                 self.values.update(json.loads(self.path.read_text(encoding="utf-8")))
             except (ValueError, OSError):
                 pass
+        self.env = env_overrides()
+        self.values.update(self.env)
+        pw = os.environ.get("BOOKSHELF_PASSWORD")
+        if pw and not self.check_password(pw):
+            self.set_password(pw)
         if not self.values.get("secret"):
             self.values["secret"] = secrets.token_hex(32)
             self.save()
@@ -73,6 +80,7 @@ class Settings:
     def update(self, changes):
         self.values.update(changes)
         self.save()
+        self.values.update(self.env)   # the environment still wins
 
     @property
     def library_dir(self):
@@ -99,6 +107,31 @@ class Settings:
             return False
         got = hashlib.pbkdf2_hmac("sha256", (pw or "").encode("utf-8"), bytes.fromhex(salt), 200000).hex()
         return hmac.compare_digest(got, h)
+
+
+def env_overrides(environ=None):
+    """Settings from the environment, for hosted copies: BOOKSHELF_<KEY>=value, e.g. BOOKSHELF_SITE_TITLE=Books,
+    BOOKSHELF_ACCESS_MODE=tailnet, BOOKSHELF_ALLOWED_HOSTS=books.example.com. JSON values (true, 443, ["a"]) are
+    read as JSON; anything else is a string. The password and the secret can't be set this way (use
+    BOOKSHELF_PASSWORD, which is hashed)."""
+    env = os.environ if environ is None else environ
+    out = {}
+    for k, default in DEFAULTS.items():
+        if k in ("password_hash", "secret"):
+            continue
+        v = env.get("BOOKSHELF_" + k.upper())
+        if v is None:
+            continue
+        try:
+            val = json.loads(v)
+        except ValueError:
+            val = v
+        if isinstance(default, list) and isinstance(val, str):
+            val = [x.strip() for x in val.split(",") if x.strip()]
+        if isinstance(default, bool) and not isinstance(val, bool):
+            val = str(val).lower() in ("1", "true", "yes", "on")
+        out[k] = val
+    return out
 
 
 def clean_form(form, current):
