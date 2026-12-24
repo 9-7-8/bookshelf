@@ -96,5 +96,5 @@ Every row is on both sides.
 
 - Shelves filled from the owner's private notes (reading checklists, ✓ ticks, and the spine pictures that go with
   them) and the library-card audiobook source: these are the owner's own data and accounts (difference 1).
-- The 3D Media shelf's book picks (`library_pick.py`) and the vault's phone Library of note-folder epubs
+- The 3D Media shelf's book picks (`library_pick.py`) and the phone Library of epubs kept beside the owner's notes
   (`library.py`): parts of other pages of the dashboard, not of Books, Bookshelf or Audiobooks.
