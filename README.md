@@ -1,48 +1,70 @@
 # bookshelf-template
 
-A small self-hosted library for your **ebooks, fan fiction and audiobooks**: 3D bookshelves, a book page where you
-can edit everything in place, an EPUB reader, an audiobook player that remembers where you were, and a
-"Finished reading" shelf. One Python file starts it; it needs nothing beyond the standard library. It's built to be
-reached privately over [Tailscale](https://tailscale.com), from your own devices only.
+A small self-hosted library for your **ebooks, fan fiction and audiobooks**: 3D bookshelves, a curated Bookshelf you
+order by dragging, in-place editing with undo, a full reader (themes, fonts, read-aloud voices), an audiobook player
+that remembers where each person was, issue reports and batch clean-ups. One Python file starts it; it needs nothing
+beyond the standard library (Pillow and the voice are optional). It's built to be reached privately over
+[Tailscale](https://tailscale.com), from your own devices only.
 
-![The shelf, with four public-domain sample books, an invented sample fic and a sample audiobook](docs/screenshot.png)
+![The Books page, with four public-domain sample books](docs/screenshot.png)
 
-*(The screenshot shows only sample data: public-domain books from Project Gutenberg with the shelf's own plain
-covers, an invented fic, and a generated tone as an audiobook.)*
+*(The screenshot shows only sample data: public-domain books from Project Gutenberg, with the shelf's own plain
+covers.)*
 
 ## What it does
 
-- **Shelves** of books standing in 3D (Spines or Covers), or a **List**; **Series** (each series in order);
-  **Fics**; **Audiobooks**; **Search** across title, author, series, tags, fandoms and relationships.
-- **Hide sequels** (books in a series that aren't #1) and **Hide finished**, in every view, remembered per view.
-  Their defaults are on the Settings page.
-- **Finished reading**: mark a book finished from the shelf (the ✓ on a book), the list, the open book or its page.
-  Finished books move to a *Finished reading* shelf at the bottom, newest first. An audiobook that plays to the end
-  is marked finished by itself; it can be unmarked.
-- **Upload** by drag-and-drop or file picker: EPUB, PDF, MOBI, AZW3, HTML, M4B/M4A, MP3, a folder of MP3s, or a zip
-  of them (one audiobook). Each file's own metadata and cover are read (the EPUB's OPF, MOBI/AZW3 EXTH, PDF info,
-  ID3 and MP4 tags). **Duplicates are skipped and named**: by AO3 work id, then file name, then title + author.
-- **Fan fiction from AO3**: the downloads AO3 makes carry a preface with the work's tags. These become proper fields
-  (fandoms, relationships, characters, additional tags, rating, warnings, category, language, words, chapters,
-  complete or WIP, series and part, published and updated dates, work id and link, author pseuds including
-  orphan_account). They're shown and editable on the book page, and fandom, rating, status and relationship are
-  filters on the shelf.
-- **Edit metadata in place** on the book page: title, authors, series and number, description, tags, publisher,
-  date, ISBN, language, the fic fields, and the cover (upload or replace). Every save is kept in an **edit history**
-  and can be **undone**, newest first.
-- **Optional look-ups**, both off until you turn them on in Settings, and only when you press the button:
-  - **Open Library**: shows what it found beside what you have; fills empty fields only unless you tick
-    "also replace".
-  - **AO3**: given the work's link or id, reads that **one public work page** to refresh the fields, or **checks a
-    WIP for new chapters**. It's polite on purpose: one request at a time, several seconds apart, a plain
-    descriptive User-Agent, obeys robots.txt, never logs in and never sends cookies. A work restricted to
-    logged-in users is reported as such and the file's own metadata is kept. No bulk fetching.
-- **Reader**: EPUBs in the browser, a chapter at a time, in a frame that can't run scripts. PDFs open in the
-  browser's viewer; other formats download.
-- **Audiobook player**: parts play in order as one book; speed; ±30 s; the place is saved every few seconds.
+- **Books, Bookshelf, Audiobooks**: books standing on 3D shelves, as **Spines** or **Covers**, laid out as
+  **Shelves**, a **List** or **Series** (each series in order). Sort by author, title, series, recently added,
+  newest published, rating, length, *author by shelf* (an author with several books gets a shelf of their own) or
+  random. **Search** covers title, author, series, tags and descriptions.
+- **The Bookshelf**: your to-read list. Add a book from its card (*Add to shelf*); drag books to reorder them (on a
+  phone, hold one a moment first).
+- **Kinds of book and tags**: genre presets (Fantasy, Sci-fi, Romance, Cozy, Horror and thriller, Memoir, History,
+  Life advice, Cookbooks and more), each a group of *Only* and *Hide* tags read from your own books' tags; and a
+  **tag panel** to show only books with some tags and hide books with others, any number of each.
+- **Hide sequels** (books in a series that aren't #1) and **Hide finished**, remembered.
+- **Finished reading**: the ✓ on a book, or *Mark finished* on its card; finished books move to a *Finished
+  reading* shelf at the bottom, newest first. An audiobook played to the end is marked finished by itself.
+- **The book's card**: the book in 3D (drag to turn it), everything known about it, and Preview, Add to shelf,
+  Mark for deletion (a list only: nothing is deleted), Mark finished, **Edit**, **Report issue**, Download.
+- **Edit in place**: title, authors, series and number, description, tags, publisher, date, ISBN, language, the fan
+  fiction fields and the cover. Every save is kept in an **edit history** and can be **undone**, newest first.
+- **Report issue**: anyone who can read can report a bad or missing cover, missing metadata, mismatched metadata or
+  something else, with a note. The owner sees them on the book and resolves them.
+- **Optional look-ups**, off until you turn them on (Settings, or *Look-up settings* in the editor), and only when
+  you press the button; they only propose, and nothing changes until you tick and apply:
+  - **Open Library**: titles, authors, descriptions, tags, covers.
+  - **AO3**: given the work's link or id, reads that **one public work page**, or **checks a WIP for new
+    chapters**. One request at a time, several seconds apart, a plain User-Agent, robots.txt obeyed, never logs
+    in, never sends cookies. A work restricted to logged-in users is reported as such. No bulk fetching.
+- **Fan fiction from AO3**: the preface AO3 puts in its downloads becomes proper fields (fandoms, relationships,
+  characters, tags, rating, warnings, category, words, chapters, complete or WIP, series, dates, work id, pseuds);
+  fandom, rating, status and relationship are filters on the shelves, and *Fan fiction (AO3)* is a filter of its own.
+- **Upload**: *Add books* on the shelf, or the Upload page (drag and drop: EPUB, PDF, MOBI, AZW3, HTML, M4B/M4A,
+  MP3, a folder of MP3s, or a zip of them). Each file's own metadata and cover are read. **Duplicates are skipped and
+  named**: by AO3 work id, then file name, then title + author.
+- **Reader** (foliate-js): EPUB, MOBI, AZW3, FB2 and CBZ in pages; **OLED dark** by default, Beige and Light; bigger
+  or smaller text; the book's font, Serif, Palatino, Sans or Lexend; a place slider and chapter name. Each person's
+  place is saved and the book reopens there. PDFs open in the browser's own viewer. A book's own scripts never run.
+- **Read aloud** (optional, see below): nine voices and a speed, sentence by sentence and highlighted, made a couple
+  of sentences ahead so nothing waits for the whole book; where the voice paused is saved per person and offered on
+  the book's card (*Resume listening*).
+- **Audiobook player**: parts play in order as one book; speed; ±30 s; each person's place is saved every few
+  seconds.
+- **Cover colours** (optional, with Pillow): each cover's commonest colour paints the book's spine and edges, and
+  thumbnails keep the shelves quick. Spines are drawn from that colour and the title; your own spine picture for a
+  book can go in the data folder's `spines/` as `<book id>.jpg`.
+- **Batch clean-ups**, always a dry run first: `python -m bookshelf.cleanup metadata` (broken author names, titles
+  carrying their author, records that describe a different book than the file, missing details from Open Library
+  with `--online`), `duplicates` (extra copies to the data folder's `trash/`), `reports` and `report-fix` (turn the
+  open issue reports into a batch, fill it in, apply it). Each writes a report to `data/reports/` and backs up the
+  catalogue before `--apply`; every change is an ordinary edit, undoable from the book.
+- **A whole folder at once**: `python -m bookshelf.folder_import FOLDER` (a drive of audiobooks or a folder of
+  ebooks; each audio folder is one audiobook, its top folder its shelf; copied in, duplicates skipped; `--dry-run`).
 - **Calibre, optionally**: with "Use Calibre" on, uploads are added to your Calibre library too and edits are written
-  back with `calibredb`; Settings can import an existing Calibre library. Without it, the app keeps its own folder
-  and catalogue.
+  back with `calibredb`; Settings can import an existing Calibre library.
+- **Who's reading**: through Tailscale each person is their login, with their own places; people who may read but
+  not edit see the shelves without the owner's buttons.
 
 ## Setup
 
@@ -60,6 +82,17 @@ Use `--data <folder>` or `BOOKSHELF_DATA` to keep them elsewhere, and `--port` f
 To try it with some books first: `python fetch_samples.py` downloads four public-domain books from Project
 Gutenberg (and makes a short tone as an audiobook if ffmpeg is installed). It's the only time the project contacts
 gutenberg.org.
+
+Optional extras:
+
+- `pip install Pillow` for cover thumbnails and cover colours.
+- **Read aloud**: the voices are [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) (Apache-2.0 model,
+  MIT runtime), run on your own computer. In a Python of your choice (a virtual environment is easiest):
+  `pip install kokoro-onnx soundfile numpy` (soundfile needs libsndfile 1.1 or newer for MP3). Download
+  `kokoro-v1.0.onnx` and `voices-v1.0.bin` from that project's releases into one folder. Then, in Settings, put
+  that Python's path under *Python with the voice packages* and the folder under *Folder with the voice model files*.
+  Nothing is downloaded for you and no model is included here; until it's set up, the reader says
+  *Voice not installed* and everything else works.
 
 Run the tests with `python -m unittest discover -s tests -t .`
 
@@ -110,9 +143,10 @@ All on the Settings page (owner only), saved in `data/settings.json`:
 | Use Calibre, Calibre library folder, calibredb path | the optional Calibre link |
 | Theme | dark (true black) or light |
 | The shelf shows | everything, books only, fics only, or audiobooks only |
-| Default view, default sort | covers, spines or list; by author, title, series, recently added, newest published |
+| Default view, default sort | covers or spines; by author, title, series, recently added, newest published |
 | Hide sequels / Hide finished by default | the toggles' starting state (each view then remembers yours) |
 | Open Library look-ups, AO3 look-ups | off by default; nothing leaves the computer while they're off |
+| Read aloud: the voice's Python and model folder | optional; see Setup |
 | Upload types, maximum upload size | which file types are taken, and how big (default 500 MB) |
 | Serve on my tailnet, tailnet HTTPS port | Tailscale serve at start-up; 443, 8443 or 10000 |
 | Who may read, owner's login, allowed logins, others can edit | see "Who can use it" |
@@ -136,23 +170,19 @@ private storage, backups, costs, and how to check only you can reach it. A `Dock
   run it.
 - Uploaded files are stored and parsed as data, **never run**. File names are cleaned; paths can't leave the library
   folder; the EPUB reader serves only names inside the book's own zip; uploads have a size cap.
-- Every page escapes book metadata; a strict Content-Security-Policy blocks inline scripts; book text is shown with
-  scripts switched off.
+- Every page escapes book metadata (descriptions are shown as plain text); a strict Content-Security-Policy blocks
+  inline scripts, and in the reader a book's own scripts can't run.
 - Every change (POST) needs a CSRF token and a same-origin request. Other Host names are refused.
 - Request logs aren't written.
 
-## How this differs from a full setup
+## Parity
 
-This is a starting point, simpler on purpose than the personal setup it came from:
-
-- One library and one catalogue (SQLite), rather than a large Calibre library read directly.
-- No curated "to-read" bookshelf with drag-to-reorder, no reading-aloud voice, no per-person reading places beyond
-  the shared audiobook place, no genre presets or tag Only/Hide panel.
-- Covers you don't upload are drawn plainly by the shelf; there's no cover-colour sampling or spine pictures.
-- The look-ups are limited to Open Library and single AO3 work pages; no batch metadata clean-up.
-- The reader is deliberately plain (chapter by chapter, text size, remembers your place in that browser).
+This is the shareable twin of a personal library setup, and the two are kept at parity: a feature added to one is
+added to the other. The only differences allowed are privacy (none of the owner's data), Calibre being optional
+here, and hosting; see [PARITY.md](PARITY.md).
 
 ## Licence
 
-GPL-3.0-or-later: see [LICENSE](LICENSE). The dark theme's colours follow
+GPL-3.0-or-later: see [LICENSE](LICENSE). The reader's engine, `static/foliate/`, is
+[foliate-js](https://github.com/johnfactotum/foliate-js) (MIT; its licence is in that folder). The dark theme's colours follow
 [SmallPages](https://github.com/9-7-8/SmallPages)' `theme.css` (also GPL-3.0-or-later).

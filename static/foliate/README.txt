@@ -1,0 +1,1 @@
+foliate-js by John Factotum (MIT, see LICENSE), github.com/johnfactotum/foliate-js at commit 78914aef4466eb960965702401634c2cb348e9b1. Copied unchanged: the reader's engine (static/booksread.js). PDF support left out (PDFs open in the browser's own viewer).

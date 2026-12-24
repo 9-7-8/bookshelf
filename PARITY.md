@@ -1,71 +1,100 @@
 # Parity with the full setup
 
 This template is the shareable twin of a personal library dashboard. The rule: **a change to one is made in the
-other**, so the two stay at parity. This file maps each feature to where it lives on both sides, lists the only
-differences that are allowed, and lists the gaps still open.
+other**, so the two stay at parity. This file maps every feature to where it lives on both sides and lists the only
+differences that are allowed.
 
-In the right-hand column, paths are relative to the personal dashboard's code folder (`Dashboard/`). Its data files
+In the right-hand columns, paths are relative to the personal dashboard's code folder (`Dashboard/`). Its data files
 and hosts are deliberately not named here.
 
 ## Allowed differences (and only these)
 
-1. **Privacy.** The template carries none of the owner's data: no books, covers, textures, art, paths, machine or
-   tailnet names, logins or notes. Its samples are public-domain books with drawn covers and an invented fic.
-2. **Calibre is optional here.** The full setup reads a large Calibre library directly (read-only) and imports
-   through `calibredb`; the template keeps its own folder and SQLite catalogue, and uses Calibre only if turned on.
-   Because of that, metadata *editing* writes to the template's catalogue (and to Calibre with `calibredb` when it's
-   on), while the full setup keeps Calibre read-only and stores its own state in data files.
-3. **Hosting** (`Dockerfile`, `deploy/`, `docs/HOSTING.md`) is template-only: the full setup is self-hosted on one
-   machine and never runs in a container.
+1. **Privacy.** The template carries none of the owner's data: no books, covers, spine art or textures, notes, paths,
+   machine or tailnet names, logins. Its samples are public-domain books with drawn covers and an invented fic.
+   Shelves the full setup builds from the owner's private notes (reading checklists, their spine pictures) and its
+   library-card audiobook source exist only there; the shared scripts keep those code paths, dormant here.
+2. **Calibre is optional here.** The full setup reads a large Calibre library directly and writes it with
+   `calibredb`, through a queue that waits while anything else is using Calibre. The template keeps its own folder
+   and SQLite catalogue, and writes to Calibre with `calibredb` straight away when "Use Calibre" is on.
+3. **Hosting** (`Dockerfile`, `deploy/`, `docs/HOSTING.md`, the password, access modes in Settings) is template-only:
+   the full setup is self-hosted on one machine, configured in code, and never runs in a container.
+
+## Shared files (identical, apart from comments)
+
+| Template | Full setup | How |
+|---|---|---|
+| `static/books3d.js`, `static/books3d.css` | `static/books3d.js`, `static/books3d.css` | copied by the full setup's `template_sync.py`, which drops personal comments and refuses to write if anything personal is left |
+| `static/booksread.js` | `static/booksread.js` | same |
+| `bookshelf/ao3.py` | `ao3.py` | same (each keeps its own docstring) |
+| `static/foliate/` | `static/foliate/` | foliate-js, unchanged (MIT) |
+
+Because the scripts are shared, both servers answer the same routes (`/books/data`, `/books/info`, `/books/edit`,
+`/books/shelf`, `/books/report`, `/books/place`, `/books/voice` and the rest; see `bookshelf/books_api.py`) and send
+the same short book records (`k t a s si g d ad f cv cu p h c l ar sp fin fic`).
 
 ## Module map
 
 | Template | Full setup | Notes |
 |---|---|---|
-| `bookshelf/bookshelf.py` `get` / `post` | `bookshelf.py` `get` / `post` | the routes; both answer `/books/*` style JSON for the shelf script |
-| `bookshelf/catalogue.py` `compact` | `calibre_books.py` `compact`, `audiobook_shelf.py` `listing` | **same short keys** (`k t a s si g d ad f cv cu p h fin fic`) so `books3d.js` is the same on both |
-| `bookshelf/catalogue.py` `Catalogue` | `calibre_books.py` `catalog` / `info` | own SQLite vs Calibre's `metadata.db` (allowed difference 2) |
-| `bookshelf/calibre_books.py` | `book_import.py` (`calibredb add`), `calibre_books.py` | optional here |
-| `bookshelf/book_import.py` `Importer.receive` / `ingest`, `safe_name` | `book_import.py` `save_upload` / `run` | uploads |
-| `bookshelf/catalogue.py` `find_dup` | `book_import.py` `dup_of` | order: AO3 work id, file name, title + author |
-| `bookshelf/book_metadata.py` `epub_meta` | `book_metadata.py` `epub_meta`, `book_import.py` `_file_meta` | reading a file's own metadata |
-| `bookshelf/audiobook_meta.py` `tidy`, tag readers | `audiobook_meta.py` `tidy` | "Title (Series, Book 1)" names |
-| `bookshelf/audiobooks.py` `save_place` | `audiobooks.py` `place_set` | `{part, t, fraction, done}`; the end marks the book finished on both |
-| `bookshelf/ao3.py` | `ao3.py` (a copy) | **identical files**: copy changes across |
-| `static/books3d.js`, `static/books3d.css` | `static/books3d.js`, `static/books3d.css` | the shelves; same structure (`matches`, `SORTS`, `pack`, `rowEl`, `draw`, `bookEl`, detail view) |
-| `bookshelf/tailscale.py` | the dashboard's own `tailscale serve` + `Tailscale-User-Login` check | both run behind Tailscale serve and trust its headers |
+| `bookshelf/books_api.py` `get` / `post` | `bookshelf.py` `get` / `post` / `upload` / `dupcheck` | the shelves' routes |
+| `bookshelf/books_api.py` `short`, `info` | `calibre_books.py` `compact` / `info`, `audiobook_shelf.py` `listing` | keys: `c<id>` books, `a:lib:<id>` audiobooks (full setup: `a:<shelf>:<n>`) |
+| `bookshelf/catalogue.py` | `calibre_books.py` `catalog` (Calibre's `metadata.db`) | allowed difference 2 |
+| `bookshelf/catalogue.py` `edit` / `undo` / `history` | `book_edit.py` `edit` / `undo` / `history` | history in SQLite vs `edit-history.json` |
+| `bookshelf/catalogue.py` `set_finished` | `book_finished.py` | |
+| `bookshelf/library_state.py` `shelf` / `shelf_set` | `bookshelf.py` `shelf` / `shelf_set` | the Bookshelf |
+| `bookshelf/library_state.py` `mark_set` | `bookshelf.py` `mark_set` | marks only; nothing is deleted |
+| `bookshelf/library_state.py` reports | `book_reports.py` | the four kinds |
+| `bookshelf/library_state.py` `place` / `place_set`, `person_of` | `library_people.py` | each person's places |
+| `bookshelf/audiobooks.py` `save_place` | `audiobooks.py` `place_set`, `library_people.listen_set` | the owner's ending marks finished |
+| `bookshelf/voice.py`, `bookshelf/voice_worker.py` | `book_voice.py`, `book_voice_worker.py` | optional here; one voice swapped for privacy |
+| `bookshelf/covers.py` | `calibre_books.py` `thumb` / `_colour` / `colours` | Pillow optional here |
+| `bookshelf/cleanup.py` `metadata` | `book_metadata.py` | dry run first |
+| `bookshelf/cleanup.py` `duplicates` | `book_dedupe.py` | trash folder vs Recycle Bin |
+| `bookshelf/cleanup.py` `reports` / `report-fix` | `book_report_fix.py` | |
+| `bookshelf/folder_import.py` | `audiobook_drive.py`, `book_import.py` (folder run) | copies in vs plays in place |
+| `bookshelf/book_import.py`, `book_metadata.py`, `audiobook_meta.py` | `book_import.py`, `audiobook_meta.py` | uploads and file metadata |
+| `bookshelf/pages.py` `books_page` / `read_page` | `bookshelf.py` `page` / `read_page` | |
+| `bookshelf/tailscale.py` | the dashboard's and Library site's `Tailscale-User-Login` checks | |
+| `bookshelf/pages.py` access roles (`data-guest`) | `library_site.py` (guest view for friends) | |
 
 ## Feature map
 
+Every row is on both sides.
+
 | Feature | Template | Full setup |
 |---|---|---|
-| 3D shelves, Spines / Covers | `books3d.js` `bookEl`, `spineHTML`, `coverHTML` | same functions |
-| Search | `books3d.js` `matches`; server copy `filters.matches` | `books3d.js` `matches` (+ `/books/descsearch` for descriptions) |
-| Hide sequels | `books3d.js` `hideSeq`; `filters.matches` | `books3d.js` `hideSeq` |
-| **Hide finished** | `books3d.js` `hideFin` (pref `hfin`); `filters.matches`; default in Settings | `books3d.js` `hideFin` (pref `hfin`) |
-| **Finished reading shelf** at the bottom, newest first | `books3d.js` `draw` (the `finished` section); `filters.view` | `books3d.js` `finShelf` / `byFin`, in Books, Bookshelf and Audiobooks |
-| **Finished state** | `catalogue.set_finished`, `POST /api/book/<id>/finished` | `book_finished.py` `finished_set`, `POST /books/finished` (a data file; Calibre has no read column) |
-| Quick ✓ toggle on a book, Mark finished in the open book | `books3d.js` `.fin`, detail menu | `books3d.js` `.finq`, detail menu `finished` |
-| Audiobook end marks finished | `audiobooks.save_place` | `audiobooks.place_set` → `book_finished` |
-| **AO3 fields from the file** | `ao3.parse_preface` via `book_metadata` | `ao3.parse_preface` via `calibre_books.fic` (cached) |
-| **AO3 filters**: fandom, rating, status, relationship | `books3d.js` toolbar `.ficf`; `filters.matches` | `books3d.js` `ficSelects`, `matches` |
-| AO3 fields shown in the open book | `books3d.js` `info` | `books3d.js` `info` (`x.fic`) |
-| Download button | detail menu | detail menu `download` |
-| Duplicate check on upload | `find_dup` | `dup_of` |
-| Tailscale serve + identity headers | `tailscale.py` | the dashboard and the Library site |
+| Books, Bookshelf, Audiobooks pages | `/books/library`, `/books/shelf`, `/books/audio` | same addresses |
+| 3D shelves, Spines / Covers | `books3d.js` | same file |
+| Shelves / List / Series layouts | `books3d.js` `layout`, `drawAlt`, `listTable` | same file |
+| Sorts incl. author by shelf, random | `books3d.js` `SORTS` | same file |
+| Search incl. descriptions | `books3d.js` `matches` + `/books/descsearch` | same |
+| Genre presets, tag Only/Hide panel | `books3d.js` `PRESETS`, `tagUI` | same file |
+| Hide sequels, Hide finished | `books3d.js` | same file |
+| Finished reading shelf, ✓ toggle, Mark finished | `books3d.js`; `/books/finished` | same |
+| Audiobook end marks finished | `audiobooks.save_place` | `audiobooks.place_set` |
+| The Bookshelf, drag to reorder | `books3d.js` `dragging`; `library_state.shelf_set` | `bookshelf.shelf_set` |
+| Mark for deletion (a list) | `/books/mark` | same |
+| Report issue (four kinds), resolve | `/books/report` | same |
+| Edit in place, history, undo, cover | `books3d.js` `editor`; `/books/edit` `/books/undo` `/books/coverset` | same (Calibre writes queued there) |
+| Open Library and AO3 look-ups, WIP update check (off by default) | `/books/lookup`, `/books/settings` | same |
+| AO3 fields from the file, AO3 filters, Fan fiction filter | `ao3.parse_preface`; `books3d.js` | same |
+| Download (best format) | `books3d.js` `bestFmt`; `/books/file?fmt=` | same |
+| Add books (upload) with duplicate check | `/books/dupcheck`, `/books/upload`; Upload page | same; Books tab |
+| Duplicate order: AO3 work id, file name, title + author | `catalogue.find_dup` | `book_import.dup_of` |
+| Reader: OLED dark, Beige, Light, text size, fonts, slider | `booksread.js` | same file |
+| Read aloud: voices, speed, highlight, resume | `booksread.js`; `/books/voice`; `voice.py` | same; `book_voice.py` |
+| Each person's reading, voice and listening places | `library_state`, `audiobooks` | `library_people` |
+| Guests see the shelves without the owner's buttons | role `reader` → `data-guest` | Library site |
+| Cover thumbnails and colours | `covers.py` (Pillow) | `calibre_books.thumb` |
+| Spine pictures | the data folder's `spines/` (your own) | the owner's spine pictures (privacy) |
+| Batch metadata clean-up, duplicates, report fixes | `python -m bookshelf.cleanup` | `book_metadata.py`, `book_dedupe.py`, `book_report_fix.py` |
+| A folder of audiobooks or ebooks at once, shelves by folder | `python -m bookshelf.folder_import` | `audiobook_drive.py` |
+| Audiobook player that remembers the place | `/audio/listen`, `player.js` | `/audio/listen` |
+| Tailscale serve + identity headers | `tailscale.py` | dashboard, Library site |
 
-## Gaps still open (to close, one side or the other)
+## Not ported, and why
 
-Template features the full setup doesn't have yet:
-
-- In-place **metadata editing** with history and undo, cover replace, Open Library preview (the full setup keeps
-  Calibre read-only; this would need a vault-side overlay or calibredb writes).
-- The **AO3 online look-up** and "check for updates" (the module is there in `ao3.py`; no button yet).
-- AO3 fields **editable** (shown, not editable, in the full setup).
-- The **List** and **Series** views, the **Fics** view.
-- Settings page (the full setup is configured in code).
-
-Full-setup features the template simplifies (see the README's "How this differs"):
-
-- The curated Bookshelf with drag-to-reorder, marks for deletion, issue reports, genre presets and the tag
-  Only/Hide panel, per-person reading places, read-aloud, Libby, cover colour sampling and spine pictures.
+- Shelves filled from the owner's private notes (reading checklists, ✓ ticks, and the spine pictures that go with
+  them) and the library-card audiobook source: these are the owner's own data and accounts (difference 1).
+- The 3D Media shelf's book picks (`library_pick.py`) and the vault's phone Library of note-folder epubs
+  (`library.py`): parts of other pages of the dashboard, not of Books, Bookshelf or Audiobooks.

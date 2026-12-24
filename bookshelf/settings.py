@@ -27,6 +27,8 @@ DEFAULTS = {
     "hide_finished_default": False,
     "openlibrary_enabled": False,   # off: no request ever leaves the machine
     "ao3_enabled": False,           # off: no request ever leaves the machine
+    "voice_python": "",             # read aloud (optional): the Python that has kokoro-onnx, soundfile, numpy
+    "voice_models": "",             # read aloud: the folder with kokoro-v1.0.onnx and voices-v1.0.bin
     "allowed_types": ["epub", "pdf", "mobi", "azw3", "html", "m4b", "m4a", "mp3", "zip"],
     "max_upload_mb": 500,
     "tailscale_serve": False,       # on: run `tailscale serve` for this port at start (never Funnel)
@@ -145,12 +147,14 @@ def clean_form(form, current):
     out["calibredb_path"] = s("calibredb_path", 500)
     out["theme"] = "light" if form.get("theme") == "light" else "dark"
     out["shelf_shows"] = form.get("shelf_shows") if form.get("shelf_shows") in ("all", "books", "fics", "audio") else "all"
-    out["default_view"] = form.get("default_view") if form.get("default_view") in ("covers", "spines", "list") else "covers"
+    out["default_view"] = form.get("default_view") if form.get("default_view") in ("covers", "spines") else "covers"
     out["default_sort"] = form.get("default_sort") if form.get("default_sort") in ("author", "title", "series", "added", "date", "finished") else "author"
     out["hide_sequels_default"] = form.get("hide_sequels_default") == "on"
     out["hide_finished_default"] = form.get("hide_finished_default") == "on"
     out["openlibrary_enabled"] = form.get("openlibrary_enabled") == "on"
     out["ao3_enabled"] = form.get("ao3_enabled") == "on"
+    out["voice_python"] = s("voice_python", 500)
+    out["voice_models"] = s("voice_models", 500)
     types = form.get("allowed_types") or []
     if isinstance(types, str):
         types = [types]

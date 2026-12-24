@@ -24,6 +24,9 @@ from . import tailscale
 from .book_import import Importer
 from .calibre_books import Calibre
 from .catalogue import Catalogue
+from .covers import Covers
+from .library_state import State
+from .voice import Voice
 from .settings import Settings
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
@@ -45,6 +48,9 @@ class App:
         self.cat = Catalogue(self.settings.data_dir / "catalogue.sqlite")
         self.calibre = Calibre(self.settings)
         self.importer = Importer(self.settings, self.cat, self.calibre)
+        self.state = State(self.cat)                  # Bookshelf, marks, reports, each person's places
+        self.covers = Covers(self.settings.data_dir)  # thumbnails and cover colours (needs Pillow; optional)
+        self.voice = Voice(self.settings)             # read aloud (optional)
 
     # signed session cookie for the optional password
     def session_token(self):

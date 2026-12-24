@@ -25,7 +25,8 @@
   function save(ended) {
     var p = { part: part, t: a.currentTime || 0, fraction: a.duration ? a.currentTime / a.duration : 0, ended: !!ended, at: Date.now() };
     try { localStorage.setItem(LS, JSON.stringify(p)); } catch (e) {}
-    return fetch('/api/book/' + C.id + '/place', { method: 'POST', credentials: 'same-origin', keepalive: true,
+    p.id = C.id;
+    return fetch('/audio/place', { method: 'POST', credentials: 'same-origin', keepalive: true,
       headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF }, body: JSON.stringify(p) })
       .then(function (r) { return r.json(); }).then(function (j) { if (j.finished && ended) state.textContent = 'Finished: it is on the Finished reading shelf now.'; })
       .catch(function () {});
@@ -36,6 +37,8 @@
   window.addEventListener('pagehide', function () { save(); });
   document.querySelectorAll('.pctl button').forEach(function (b) { b.onclick = function () { a.currentTime = Math.max(0, a.currentTime + +b.dataset.j); }; });
   var rate = document.querySelector('.rate'); rate.onchange = function () { a.playbackRate = +rate.value; };
+  // Close: inside the shelf's frame it asks the shelf to close it; opened on its own, it goes back
+  document.querySelector('.pclose').onclick = function () { if (window.parent !== window) window.parent.postMessage('books-close', location.origin); else history.back(); };
   load(part, place.t || 0, false);
   if (place.t) state.textContent = 'Picking up where you left off: ' + (C.parts.length > 1 ? 'part ' + (part + 1) + ', ' : '') + Math.floor(place.t / 60) + ' min ' + Math.round(place.t % 60) + ' s.';
 })();

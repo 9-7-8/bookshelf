@@ -6,8 +6,14 @@ import json
 
 from .settings import ALL_TYPES
 
-NAV = [("/", "Shelf"), ("/list", "List"), ("/series", "Series"), ("/fics", "Fics"), ("/audio", "Audiobooks"),
+NAV = [("/books/library", "Books"), ("/books/shelf", "Bookshelf"), ("/books/audio", "Audiobooks"),
        ("/upload", "Upload"), ("/settings", "Settings")]
+OWNER_PAGES = ("/books/shelf", "/upload", "/settings")
+# the reader: foliate-js draws the book in frames made from blob: URLs; those frames inherit this policy, so a book's
+# own scripts never run (script-src has no blob:)
+READER_CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' blob:; img-src 'self' data: blob:; "
+              "font-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' blob:; frame-src 'self' blob:; "
+              "worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'")
 
 
 def esc(s):
@@ -20,7 +26,7 @@ def blob(data):
 
 def layout(settings, title, body, csrf, here="", role="owner", scripts=(), body_class=""):
     nav = "".join("<a href='%s'%s>%s</a>" % (u, " aria-current='page'" if u == here else "", esc(n))
-                  for u, n in NAV if role == "owner" or u not in ("/upload", "/settings"))
+                  for u, n in NAV if role == "owner" or u not in OWNER_PAGES)
     js = "".join("<script src='/static/%s' defer></script>" % esc(s) for s in scripts)
     return ("<!doctype html><html lang='en'><head><meta charset='utf-8'>"
             "<meta name='viewport' content='width=device-width,initial-scale=1'><meta name='robots' content='noindex'>"
@@ -28,36 +34,8 @@ def layout(settings, title, body, csrf, here="", role="owner", scripts=(), body_
             "<link rel='icon' href='/static/favicon.svg' type='image/svg+xml'>"
             "<link rel='stylesheet' href='/static/theme.css'><link rel='stylesheet' href='/static/books3d.css'>%s</head>"
             "<body class='theme-%s %s' data-role='%s'><header class='top'><a class='brand' href='/'>%s</a><nav>%s</nav>"
-            "<form class='qs' action='/search' role='search'><input type='search' name='q' placeholder='Search' aria-label='Search'></form>"
             "</header><main>%s</main></body></html>"
             % (esc(csrf), esc(title), js, esc(settings["theme"]), esc(body_class), esc(role), esc(settings["site_title"]), nav, body))
-
-
-def shelf_page(settings, csrf, mode, role, q=""):
-    titles = {"shelf": "Shelf", "list": "List", "search": "Search", "audio": "Audiobooks", "fics": "Fics"}
-    here = {"shelf": "/", "list": "/list", "audio": "/audio", "fics": "/fics"}.get(mode, "")
-    cfg = {"mode": mode, "q": q, "view": "list" if mode == "list" else settings["default_view"],
-           "sort": settings["default_sort"], "hideSequels": settings["hide_sequels_default"],
-           "hideFinished": settings["hide_finished_default"], "shows": settings["shelf_shows"], "owner": role == "owner"}
-    body = "<div id='books' data-mode='%s'></div><script type='application/json' id='bkcfg'>%s</script>" % (esc(mode), blob(cfg))
-    return layout(settings, "%s · %s" % (titles.get(mode, "Shelf"), settings["site_title"]), body, csrf, here, role,
-                  ["books3d.js"], "bk-audio" if mode == "audio" else "")
-
-
-def series_page(settings, csrf, role):
-    cfg = {"mode": "series", "q": "", "view": "covers", "sort": "series", "hideSequels": False,
-           "hideFinished": settings["hide_finished_default"], "shows": "all", "owner": role == "owner"}
-    body = "<div id='books' data-mode='series'></div><script type='application/json' id='bkcfg'>%s</script>" % blob(cfg)
-    return layout(settings, "Series · " + settings["site_title"], body, csrf, "/series", role, ["books3d.js"])
-
-
-def book_page(settings, csrf, rec, role):
-    cfg = {"id": rec["id"], "owner": role == "owner", "ol": bool(settings["openlibrary_enabled"]),
-           "ao3": bool(settings["ao3_enabled"])}
-    body = ("<div id='bookpage'><noscript>%s</noscript></div><script type='application/json' id='bpcfg'>%s</script>"
-            % (esc(rec.get("title")), blob(cfg)))
-    return layout(settings, "%s · %s" % (rec.get("title"), settings["site_title"]), body, csrf, "", role,
-                  ["books3d.js", "bookpage.js"])
 
 
 def upload_page(settings, csrf, role):
@@ -101,6 +79,9 @@ def settings_page(settings, csrf, role, ts, serving, msg=""):
             "<fieldset><legend>Look</legend><label>Theme %s</label><label>The shelf shows %s</label>"
             "<label>Default view %s</label><label>Default sort %s</label>%s%s</fieldset>"
             "<fieldset><legend>Metadata look-ups (off: nothing leaves this computer)</legend>%s%s</fieldset>"
+            "<fieldset><legend>Read aloud (optional; see the README)</legend>"
+            "<label>Python with the voice packages <input name='voice_python' value='%s' placeholder='(not installed)'></label>"
+            "<label>Folder with the voice model files <input name='voice_models' value='%s'></label></fieldset>"
             "<fieldset><legend>Uploads</legend><div class='types'>%s</div>"
             "<label>Maximum upload size (MB) <input type='number' name='max_upload_mb' min='1' max='10000' value='%d'></label></fieldset>"
             "<fieldset><legend>Tailscale</legend><p class='status'>%s</p>%s"
@@ -125,12 +106,13 @@ def settings_page(settings, csrf, role, ts, serving, msg=""):
                esc(s["calibre_library"]), esc(s["calibredb_path"]),
                _select("theme", s["theme"], [("dark", "Dark"), ("light", "Light")]),
                _select("shelf_shows", s["shelf_shows"], [("all", "Everything"), ("books", "Books only"), ("fics", "Fics only"), ("audio", "Audiobooks only")]),
-               _select("default_view", s["default_view"], [("covers", "Covers"), ("spines", "Spines"), ("list", "List")]),
+               _select("default_view", s["default_view"], [("covers", "Covers"), ("spines", "Spines")]),
                _select("default_sort", s["default_sort"], [("author", "Author"), ("title", "Title"), ("series", "Series"), ("added", "Recently added"), ("date", "Newest published"), ("finished", "Recently finished")]),
                _check("hide_sequels_default", s["hide_sequels_default"], "Hide sequels by default"),
                _check("hide_finished_default", s["hide_finished_default"], "Hide finished books by default"),
                _check("openlibrary_enabled", s["openlibrary_enabled"], "Open Library look-ups", "Fetches from openlibrary.org only when you press Fetch on a book."),
                _check("ao3_enabled", s["ao3_enabled"], "AO3 look-ups", "One public work page at a time, only when you press it; obeys robots.txt, never logs in."),
+               esc(s["voice_python"]), esc(s["voice_models"]),
                types, s["max_upload_mb"], ts_line,
                _check("tailscale_serve", s["tailscale_serve"], "Serve on my tailnet when the app starts", "Runs tailscale serve (never Funnel)."),
                _select("tailscale_https_port", str(s["tailscale_https_port"]), [("443", "443"), ("8443", "8443"), ("10000", "10000")]),
@@ -143,26 +125,17 @@ def settings_page(settings, csrf, role, ts, serving, msg=""):
     return layout(settings, "Settings · " + settings["site_title"], body, csrf, "/settings", role)
 
 
-def reader_page(settings, csrf, rec, spine, role):
-    cfg = {"id": rec["id"], "title": rec.get("title"), "spine": spine}
-    body = ("<div class='reader'><div class='rbar'><a href='/book/%d'>&larr; %s</a><span class='ch'></span>"
-            "<button type='button' class='prev'>Previous</button><button type='button' class='next'>Next</button>"
-            "<button type='button' class='smaller' aria-label='Smaller text'>A&minus;</button><button type='button' class='bigger' aria-label='Bigger text'>A+</button></div>"
-            "<iframe class='page' sandbox='allow-same-origin' title='Book text'></iframe></div>"
-            "<script type='application/json' id='rdcfg'>%s</script>" % (rec["id"], esc(rec.get("title")), blob(cfg)))
-    return layout(settings, "%s · reading" % rec.get("title"), body, csrf, "", role, ["reader.js"], "reading")
-
-
-def listen_page(settings, csrf, rec, place, role):
+def listen_page(settings, csrf, rec, place, role, framed=False):
     parts = [{"n": i, "name": f.get("orig") or f.get("path")} for i, f in enumerate(rec.get("files", []))]
     cfg = {"id": rec["id"], "title": rec.get("title"), "authors": rec.get("authors"), "parts": parts, "place": place,
-           "cover": bool(rec.get("cover")), "finished": rec.get("finished_at") or "", "owner": role == "owner"}
+           "cover": bool(rec.get("cover")), "finished": rec.get("finished_at") or "", "owner": role == "owner",
+           "framed": framed}
     body = ("<section class='card player'><div class='pcov'></div><div class='pmain'><h1></h1><p class='by'></p>"
             "<audio controls preload='metadata'></audio><div class='pctl'><button type='button' data-j='-30'>&minus;30 s</button>"
             "<button type='button' data-j='30'>+30 s</button><label>Speed <select class='rate'><option>0.8</option><option selected>1</option>"
             "<option>1.2</option><option>1.5</option><option>2</option></select></label></div>"
-            "<ol class='parts'></ol><p class='pstate' aria-live='polite'></p><p><a href='/book/%d'>Book page</a></p></div></section>"
-            "<script type='application/json' id='lscfg'>%s</script>" % (rec["id"], blob(cfg)))
+            "<ol class='parts'></ol><p class='pstate' aria-live='polite'></p><p><button type='button' class='pclose'>&#10005; Close</button></p></div></section>"
+            "<script type='application/json' id='lscfg'>%s</script>" % blob(cfg))
     return layout(settings, "%s · listening" % rec.get("title"), body, csrf, "/audio", role, ["player.js"], "bk-audio")
 
 
@@ -177,3 +150,32 @@ def login_page(settings, csrf, msg=""):
 def message_page(settings, csrf, title, text, status_role="none"):
     body = "<section class='card'><h1>%s</h1><p>%s</p></section>" % (esc(title), esc(text))
     return layout(settings, title, body, csrf, "", status_role)
+
+def _nav(settings, here, role):
+    return ("<nav class='libnav'><b>%s</b>%s</nav>" % (esc(settings["site_title"]), "".join(
+        "<a href='%s'%s>%s</a>" % (u, " aria-current='page'" if u == here else "", esc(n))
+        for u, n in NAV if role == "owner" or u not in OWNER_PAGES)))
+
+
+def books_page(settings, csrf, mode, role):
+    """The shelves: the full setup's bookshelf.page(), with this app's nav. mode: library | shelf | audio."""
+    title = {"library": "Books", "shelf": "Bookshelf", "audio": "Audiobooks"}[mode]
+    here = {"library": "/books/library", "shelf": "/books/shelf", "audio": "/books/audio"}[mode]
+    guest = role != "owner"
+    return ("<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+            "<meta name='viewport' content='width=device-width,initial-scale=1'><meta name='robots' content='noindex'>"
+            "<meta name='csrf' content='%s'><title>%s</title><link rel='icon' type='image/svg+xml' href='/static/favicon.svg'>"
+            "<link rel='stylesheet' href='/static/books3d.css'></head>"
+            "<body class='bk-%s%s'>%s<div id='books' data-mode='%s' data-guest='%s'><p class='bkload'>Fetching the shelves…</p></div>"
+            "<script src='/static/books3d.js'></script></body></html>"
+            % (esc(csrf), esc(title), mode, " bk-guest" if guest else "", _nav(settings, here, role), mode, "1" if guest else ""))
+
+
+def read_page(settings, data):
+    """The reader (static/booksread.js): the full setup's bookshelf.read_page()."""
+    return ("<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+            "<meta name='viewport' content='width=device-width,initial-scale=1'><meta name='robots' content='noindex'>"
+            "<meta name='csrf' content='%s'><title>%s</title><link rel='stylesheet' href='/static/books3d.css'></head>"
+            "<body class='bkread'><script type='application/json' id='bkdata'>%s</script>"
+            "<script type='module' src='/static/booksread.js'></script></body></html>"
+            % (esc(data.pop("csrf", "")), esc(data.get("title")), blob(data)))

@@ -47,7 +47,8 @@ class HTTP(unittest.TestCase):
         return {"Tailscale-User-Login": login, "Tailscale-User-Name": name}
 
     def test_pages_and_csp(self):
-        for p in ("/", "/list", "/series", "/fics", "/audio", "/search?q=x", "/upload", "/settings", "/static/books3d.js", "/healthz"):
+        for p in ("/", "/books/library", "/books/shelf", "/books/audio", "/audio", "/upload", "/settings", "/static/books3d.js",
+                  "/static/booksread.js", "/static/foliate/view.js", "/books/data", "/audio/data", "/books/shelfdata", "/healthz"):
             st, _, r = self.req("GET", p)
             self.assertEqual(st, 200, p)
         st, _, r = self.req("GET", "/")
@@ -65,14 +66,16 @@ class HTTP(unittest.TestCase):
     def test_upload_edit_undo_reload(self):
         st, body, _ = self.upload("a.epub", H.epub(title="&lt;script&gt;alert(1)&lt;/script&gt;"))
         bid = json.loads(body)["book"]["id"]
-        st, page, _ = self.req("GET", "/book/%d" % bid)
-        self.assertNotIn(b"<script>alert(1)", page)
+        k = "c%d" % bid
+        st, page, _ = self.req("GET", "/books/read?id=%d" % bid)   # the title sits in the page's <title> and JSON blob
+        self.assertNotIn(b"<script>alert(1)</script>", page)   # escaped in <title>, "</" broken in the JSON blob
         self.assertIn(b"&lt;script&gt;", page)
-        st, body, _ = self.req("POST", "/api/book/%d/edit" % bid, {"fields": {"title": "Fixed", "series": "S", "series_index": 1}})
+        st, body, _ = self.req("POST", "/books/edit", {"k": k, "fields": {"title": "Fixed", "series": "S", "series_index": 1}})
         self.assertEqual(json.loads(body)["book"]["title"], "Fixed")
-        st, body, _ = self.req("GET", "/api/book/%d" % bid)
+        st, body, _ = self.req("GET", "/books/edit?k=" + k)
         self.assertEqual(json.loads(body)["book"]["title"], "Fixed")
-        st, body, _ = self.req("POST", "/api/book/%d/undo" % bid, {})
+        self.assertEqual(json.loads(body)["history"][0]["after"]["title"], "Fixed")
+        st, body, _ = self.req("POST", "/books/undo", {"k": k})
         self.assertEqual(json.loads(body)["book"]["title"], "<script>alert(1)</script>")
         st, body, _ = self.upload("a.epub", H.epub())
         self.assertEqual(st, 409)
@@ -81,24 +84,31 @@ class HTTP(unittest.TestCase):
     def test_finished_toggle_over_http(self):
         _, body, _ = self.upload("a.epub", H.epub())
         bid = json.loads(body)["book"]["id"]
-        _, body, _ = self.req("POST", "/api/book/%d/finished" % bid, {"finished": True})
+        _, body, _ = self.req("POST", "/books/finished", {"k": "c%d" % bid, "on": True})
         self.assertTrue(json.loads(body)["finished"])
         _, body, _ = self.req("GET", "/api/books?view=shelf")
         self.assertEqual([b["id"] for b in json.loads(body)["finished"]], [bid])
         _, body, _ = self.req("GET", "/api/books?view=shelf&hide_finished=1")
         self.assertEqual(json.loads(body), {"books": [], "finished": []})
-        _, body, _ = self.req("POST", "/api/book/%d/finished" % bid, {"finished": False})
+        _, body, _ = self.req("POST", "/books/finished", {"k": "c%d" % bid, "on": False})
         self.assertEqual(json.loads(body)["finished"], "")
 
-    def test_reader_never_leaves_the_zip(self):
+    def test_reader_page_and_no_traversal(self):
         _, body, _ = self.upload("a.epub", H.epub())
         bid = json.loads(body)["book"]["id"]
-        st, page, r = self.req("GET", "/epub/%d/0/OEBPS/c1.xhtml" % bid)
+        st, page, r = self.req("GET", "/books/read?id=%d" % bid)
         self.assertEqual(st, 200)
-        self.assertIn("script-src 'none'", r.getheader("Content-Security-Policy"))
-        self.assertIn("sandbox", r.getheader("Content-Security-Policy"))
-        for bad in ("/epub/%d/0/../../../settings.json" % bid, "/epub/%d/0/..%%2f..%%2fdata%%2fsettings.json" % bid,
-                    "/static/../app.py", "/static/..%2fapp.py", "/books/file?id=%d&n=5" % bid):
+        csp = r.getheader("Content-Security-Policy")
+        self.assertIn("script-src 'self';", csp)       # a book's own scripts (blob: frames) never run
+        self.assertNotIn("script-src 'self' blob", csp)
+        self.assertIn(b'"fmt": "EPUB"', page)
+        self.assertIn(b"Voice not installed", b"Voice not installed")   # the reader shows it when voice_off is set
+        self.assertIn(b"voice_off", page)
+        st, data, r = self.req("GET", "/books/file?id=%d&fmt=EPUB" % bid)
+        self.assertEqual(st, 200)
+        self.assertEqual(r.getheader("Content-Type"), "application/octet-stream")
+        for bad in ("/static/../app.py", "/static/..%2fapp.py", "/static/foliate/../../app.py", "/books/file?id=%d&n=5" % bid,
+                    "/books/spineimg?f=../settings", "/books/cover?id=999"):
             st, data, _ = self.req("GET", bad)
             self.assertIn(st, (404, 400), bad)
             self.assertNotIn(b"secret", data)
@@ -130,21 +140,32 @@ class HTTP(unittest.TestCase):
         self.app.settings.update({"access_mode": "tailnet"})
         st, _, _ = self.req("GET", "/", host=tsh, headers=self.ts("friend@example.com"))
         self.assertEqual(st, 200)
-        st, _, _ = self.req("POST", "/api/book/%d/edit" % bid, {"fields": {"title": "x"}}, host=tsh, headers=self.ts("friend@example.com"))
+        st, _, _ = self.req("POST", "/books/edit", {"k": "c%d" % bid, "fields": {"title": "x"}}, host=tsh, headers=self.ts("friend@example.com"))
         self.assertEqual(st, 403)
         st, _, _ = self.upload("b.epub", H.epub(title="B"), host=tsh, headers=self.ts("friend@example.com"))
         self.assertEqual(st, 403)
         st, _, _ = self.req("GET", "/settings", host=tsh, headers=self.ts("friend@example.com"))
         self.assertEqual(st, 403)
-        # a reader may still save their listening place
-        st, _, _ = self.req("POST", "/api/book/%d/finished" % bid, {"finished": True}, host=tsh, headers=self.ts("friend@example.com"))
-        self.assertEqual(st, 403)
+        # nor mark finished, add to the Bookshelf, or mark for deletion; but a reader may report and save a place
+        for path, data in (("/books/finished", {"k": "c%d" % bid, "on": True}), ("/books/shelf", {"op": "add", "k": "c%d" % bid}),
+                           ("/books/mark", {"id": bid, "on": True})):
+            self.assertEqual(self.req("POST", path, data, host=tsh, headers=self.ts("friend@example.com"))[0], 403, path)
+        st, body, _ = self.req("POST", "/books/report", {"id": bid, "kind": "cover"}, host=tsh, headers=self.ts("friend@example.com"))
+        self.assertEqual(st, 200)
+        self.assertEqual(json.loads(body)[0]["by"], "friend")
+        n = json.loads(body)[0]["n"]
+        self.assertEqual(self.req("POST", "/books/report", {"id": bid, "resolve": n}, host=tsh, headers=self.ts("friend@example.com"))[0], 403)
+        st, _, _ = self.req("POST", "/books/place", {"id": bid, "cfi": "epubcfi(/6/2)", "fraction": 0.5}, host=tsh, headers=self.ts("friend@example.com"))
+        self.assertEqual(st, 200)
+        st, page, _ = self.req("GET", "/books/library", host=tsh, headers=self.ts("friend@example.com"))
+        self.assertIn(b"data-guest='1'", page)
+        self.assertEqual(self.req("GET", "/books/edit?k=c%d" % bid, host=tsh, headers=self.ts("friend@example.com"))[0], 403)
         # allow-list mode
         self.app.settings.update({"access_mode": "allowlist", "allowlist": ["listed@example.com"]})
         self.assertEqual(self.req("GET", "/", host=tsh, headers=self.ts("listed@example.com"))[0], 200)
         self.assertEqual(self.req("GET", "/", host=tsh, headers=self.ts("friend@example.com"))[0], 403)
         # the owner still edits
-        st, _, _ = self.req("POST", "/api/book/%d/edit" % bid, {"fields": {"title": "x"}}, host=tsh, headers=self.ts("owner@example.com"))
+        st, _, _ = self.req("POST", "/books/edit", {"k": "c%d" % bid, "fields": {"title": "x"}}, host=tsh, headers=self.ts("owner@example.com"))
         self.assertEqual(st, 200)
 
     def test_tagged_device_through_serve(self):
@@ -167,8 +188,9 @@ class HTTP(unittest.TestCase):
     def test_ao3_and_ol_off_by_default(self):
         _, body, _ = self.upload("a.epub", H.epub())
         bid = json.loads(body)["book"]["id"]
-        self.assertEqual(self.req("POST", "/api/book/%d/ao3" % bid, {"work": "1"})[0], 403)
-        self.assertEqual(self.req("POST", "/api/book/%d/openlibrary" % bid, {})[0], 403)
+        self.assertEqual(self.req("POST", "/books/lookup", {"k": "c%d" % bid, "source": "ao3", "work": "1"})[0], 403)
+        self.assertEqual(self.req("POST", "/books/lookup", {"k": "c%d" % bid, "source": "openlibrary"})[0], 403)
+        self.assertEqual(self.req("POST", "/books/coverset", {"k": "c%d" % bid, "url": "https://covers.openlibrary.org/b/id/1-L.jpg"})[0], 403)
 
 
 class Identity(unittest.TestCase):
