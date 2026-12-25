@@ -92,6 +92,9 @@ Every row is on both sides.
 | Audiobook player that remembers the place | `/audio/listen`, `player.js` | `/audio/listen` |
 | Tailscale serve + identity headers | `tailscale.py` | dashboard, Library site |
 
+- White-cover check (2026-12-24): owner `Dashboard/cover_white_check.py` (writes a note in the vault) ↔ template `tools/white_covers.py` (prints a list, writes `white-covers.json`). Same rule: over 90% of pixels with all three colours ≥ 235; flags only.
+- Covers that fail to load retry twice, 2.5 s and 5 s later (`books3d.js`, both).
+
 ## Not ported, and why
 
 - Shelves filled from the owner's private notes (reading checklists, ✓ ticks, and the spine pictures that go with

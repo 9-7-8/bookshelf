@@ -96,6 +96,19 @@
     var a = (b.a || [])[0] || ''; var w = a.trim().split(/\s+/); return w[w.length - 1] || '';
   }
   function cvSrc(b, big) { return b.cu || '/books/cover?id=' + b.id + (big ? '&s=l' : ''); }
+  // A cover that fails (a busy drive, a restart) used to stay blank until a reload: try it again, twice, a few
+  // seconds apart (2026-12-24).
+  document.addEventListener('error', function (e) {
+    var img = e.target;
+    if (!img || img.tagName !== 'IMG' || !img.classList || !img.classList.contains('cv')) return;
+    var n = +(img.dataset.retry || 0);
+    if (n >= 2) return;
+    img.dataset.retry = n + 1;
+    setTimeout(function () {
+      var s = img.src.replace(/([?&])r=\d+&?/, '$1').replace(/[?&]$/, '');
+      img.src = s + (s.indexOf('?') < 0 ? '?' : '&') + 'r=' + (n + 1);
+    }, 2500 * (n + 1));
+  }, true);
   function authors(b) { return (b.a || []).join(', '); }
   function save() { try { localStorage.setItem(LS, JSON.stringify({ view: view, sort: sortBy, filt: filt, tinc: tagInc, texc: tagExc, tall: tagAll, preset: preset, hseq: hideSeq, hfin: hideFin, fic: fic, layout: layout })); } catch (e) {} }
   // the template's pages carry a CSRF token in <meta name='csrf'>; these pages have none, and send none
